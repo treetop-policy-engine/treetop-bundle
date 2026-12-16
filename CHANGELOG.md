@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Breaking changes
+
+- Bundle 0.5.0 verifies archives against Core 0.4.1 and Cedar 4.15.0.
+  Rebuild and re-sign archives with Bundle CLI 0.5.0 before deploying REST
+  0.4.0. Format 2 source manifests and declared label targets are unchanged.
+
+### Changed
+
+- Refresh Serde, serde_json, SHA-2, tar, Gungraun and both lockfiles.
+  Update the pinned CI toolchain, installer, benchmark workflow and cargo-deny.
+
 ## [0.4.0] - 2026-11-25
 
 ### Breaking changes

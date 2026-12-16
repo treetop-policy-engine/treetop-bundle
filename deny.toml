@@ -15,7 +15,7 @@ allow = [
 ]
 confidence-threshold = 0.93
 # Required by serde_json's ordered maps in Cedar. Review any version change.
-exceptions = [{ crate = "foldhash@=0.2.0", allow = ["Zlib"] }]
+exceptions = [{ crate = "foldhash@0.2.0", allow = ["Zlib"] }]
 
 [bans]
 multiple-versions = "warn"
