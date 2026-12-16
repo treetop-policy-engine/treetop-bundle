@@ -153,6 +153,31 @@ mod tests {
     use treetop_core::{Action, Principal, Resource, User};
 
     #[test]
+    fn incomplete_authorization_is_an_error_for_engines_and_sessions() {
+        let core = PolicyEngine::new_from_str(
+            "permit(principal, action, resource);
+             forbid(principal, action, resource) when { context.restricted };",
+        )
+        .unwrap();
+        let prepared = PreparedEngine::from(core);
+        let session = prepared.session();
+        let request = Request {
+            principal: Principal::User(User::new("alice", None, None).unwrap()),
+            action: Action::new("read", None).unwrap(),
+            resource: Resource::new("Document", "one").unwrap(),
+        };
+        assert!(matches!(
+            prepared.evaluate(&request),
+            Err(PolicyError::EvalError(_))
+        ));
+        assert!(matches!(
+            session.evaluate(&request),
+            Err(PolicyError::EvalError(_))
+        ));
+        assert_eq!(session.version(), prepared.current_version());
+    }
+
+    #[test]
     fn session_retains_policy_generation_after_reload() {
         let core = PolicyEngine::new_from_str("permit(principal, action, resource);").unwrap();
         let prepared = PreparedEngine::from(core.clone());

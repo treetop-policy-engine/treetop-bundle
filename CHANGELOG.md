@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+### Security
+
+- Require Core 0.5.0. Prepared engines and sessions return an evaluation
+  error when Cedar would allow despite a policy error. Refuse access on
+  errors and guard optional data explicitly in policy conditions.
+
+### Breaking changes
+
+- Rebuild format 2 sources with Bundle CLI 0.6.0 and re-sign the output.
+  The verifier requires Bundle 0.6.0, Core 0.5.0 and Cedar 4.15.0 exactly.
+
 ## [0.5.0] - 2026-12-16
 
 ### Breaking changes
