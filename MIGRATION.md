@@ -1,5 +1,15 @@
 # Bundle migration guide
 
+## Upgrading from Bundle 0.5.0
+
+Pin Core 0.5.0. Do not authorize on an evaluation error. Supply required
+attributes and use `has` to handle missing optional data explicitly.
+Prepared engines and sessions now reject incomplete allows.
+
+Rebuild existing format 2 sources using Bundle CLI 0.6.0 and re-sign
+before upgrading REST. The verifier checks the exact generator versions.
+Editing an existing archive invalidates its signature.
+
 ## Upgrading from Bundle 0.4.0
 
 Install Bundle CLI 0.5.0 and rebuild your archives from the existing format 2
