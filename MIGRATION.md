@@ -1,5 +1,12 @@
 # Bundle migration guide
 
+## Upgrading from Bundle 0.4.0
+
+Install Bundle CLI 0.5.0 and rebuild your archives from the existing format 2
+manifests. Re-sign the results before deploying REST 0.4.0. The verifier checks
+Bundle 0.5.0, Core 0.4.1 and Cedar 4.15.0 exactly. Editing generator metadata
+invalidates signatures. Rust applications pinning Core must select 0.4.1.
+
 ## Upgrading from Bundle 0.3.0
 
 Rebuild every policy archive from its source manifests with Bundle CLI 0.4.0.
