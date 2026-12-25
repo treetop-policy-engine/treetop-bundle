@@ -354,10 +354,10 @@ pub(crate) fn validate_archive_parts(
         })
         .collect::<BTreeMap<_, _>>();
     for policy in policy_set.policies() {
-        let Some(id) = policy.annotation("id").filter(|id| !id.is_empty()) else {
+        let Some(id) = policy.annotation("id").filter(|id| !id.trim().is_empty()) else {
             diagnostics.push(Diagnostic::error(
                 "policy.missing_id",
-                "every bundled policy requires a non-empty @id annotation",
+                "every bundled policy requires a nonblank @id annotation",
             ));
             continue;
         };
@@ -465,11 +465,11 @@ fn validate_module_policies(
         );
     }
     for policy in policy_set.policies() {
-        let Some(id) = policy.annotation("id").filter(|id| !id.is_empty()) else {
+        let Some(id) = policy.annotation("id").filter(|id| !id.trim().is_empty()) else {
             diagnostics.push(
                 Diagnostic::error(
                     "policy.missing_id",
-                    "every bundled policy requires a non-empty @id annotation",
+                    "every bundled policy requires a nonblank @id annotation",
                 )
                 .in_module(&module.name)
                 .at_path(relative_path),

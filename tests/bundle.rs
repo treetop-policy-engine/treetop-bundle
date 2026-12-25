@@ -1061,3 +1061,27 @@ fn rewrite_entry(
     encoder.write_all(&rebuilt_tar).unwrap();
     BundleArchive::from_bytes(encoder.finish().unwrap())
 }
+
+#[test]
+fn blank_policy_ids_cannot_be_built_into_an_archive() {
+    let fixture = Fixture::valid();
+    let path = fixture
+        .bundle_manifest
+        .parent()
+        .unwrap()
+        .join("policy.cedar");
+    let source = fs::read_to_string(&path).unwrap();
+    for blank in ["", "   ", "\u{2003}"] {
+        write(&path, &source.replace("dns.read", blank));
+        let error = BundleBuilder::from_manifest(&fixture.bundle_manifest)
+            .unwrap()
+            .build(None)
+            .unwrap_err();
+        assert!(
+            error
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == "policy.missing_id")
+        );
+    }
+}

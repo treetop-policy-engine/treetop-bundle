@@ -1,5 +1,11 @@
 # Bundle migration guide
 
+## Unreleased policy ID validation
+
+Assign a unique nonblank `@id` to each policy. A whitespace-only value now
+produces `policy.missing_id`, the same diagnostic as a missing or empty ID.
+Rebuild affected archives from source and re-sign any signed bundles.
+
 ## Upgrading from Bundle 0.5.0
 
 Pin Core 0.5.0. Do not authorize on an evaluation error. Supply required
