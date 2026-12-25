@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Reject whitespace-only policy IDs during source and archive validation.
+  Give each affected policy a unique nonblank `@id`, rebuild the archive
+  and re-sign signed bundles. Existing nonblank IDs keep their exact spelling.
+
 ## [0.6.0] - 2026-12-16
 
 ### Security
