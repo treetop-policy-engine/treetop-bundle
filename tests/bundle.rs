@@ -1148,6 +1148,7 @@ when {{ {receiver}.isInRange({first}, {last}) }};
 fn policy_store_annotations_must_agree_with_the_manifest() {
     let temporary = tempfile::tempdir().unwrap();
     for (role, store, valid) in [
+        ("ordinary", "", false),
         ("ordinary", "*", false),
         ("ordinary", "other", false),
         ("ordinary", "dns", true),
@@ -1155,7 +1156,7 @@ fn policy_store_annotations_must_agree_with_the_manifest() {
         ("global", "*", true),
     ] {
         let policy = format!(
-            r#"@id("dns.read") @treetop_store("{store}")
+            r#"@treetop_store("{store}") @description("read") @id("dns.read")
             permit(principal, action == ExampleCo::DNS::Action::"read", resource);"#
         );
         let manifest = write_single_module(temporary.path(), role, &policy);

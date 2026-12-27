@@ -18,6 +18,8 @@
 
 ### Changed
 
+- Read policy IDs and store annotations together during source and archive
+  validation without reparsing their names.
 - Reuse the policy text buffer during archive creation to avoid a full copy.
 - Pin rust-pr-bench 1.5.1 for scoped report permissions and safer checkouts.
 
