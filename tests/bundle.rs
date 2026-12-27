@@ -697,6 +697,8 @@ fn module_namespaces_must_be_segment_prefix_disjoint() {
     let root = temporary.path();
     for (name, namespace) in [
         ("parent", "ExampleCo::DNS"),
+        // Lexical order alone puts DNS0 between DNS and DNS::Zone.
+        ("sibling", "ExampleCo::DNS0"),
         ("child", "ExampleCo::DNS::Zone"),
     ] {
         let directory = root.join(name);
@@ -718,6 +720,9 @@ manifest = "parent/treetop-module.toml"
 
 [[modules]]
 manifest = "child/treetop-module.toml"
+
+[[modules]]
+manifest = "sibling/treetop-module.toml"
 "#,
     );
 
@@ -1083,5 +1088,88 @@ fn blank_policy_ids_cannot_be_built_into_an_archive() {
                 .iter()
                 .any(|d| d.code == "policy.missing_id")
         );
+    }
+}
+
+#[test]
+fn variadic_ip_conditions_require_declared_imports() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path();
+    let bundle = write_single_module(root, "ordinary", "");
+    let module = root.join("treetop-module.toml");
+    let ip = r#"ip("192.0.2.1")"#;
+    let foreign = r#"(if principal is External::User then ip("192.0.2.2") else ip("192.0.2.3"))"#;
+    for (receiver, first, last) in [(foreign, ip, ip), (ip, foreign, ip), (ip, ip, foreign)] {
+        write(
+            root.join("policy.cedar"),
+            &format!(
+                r#"
+@id("dns.read")
+permit(principal, action == ExampleCo::DNS::Action::"read", resource)
+when {{ {receiver}.isInRange({first}, {last}) }};
+"#
+            ),
+        );
+        let error = BundleBuilder::from_manifest(&bundle)
+            .unwrap()
+            .check()
+            .unwrap_err();
+        assert!(
+            error
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == "policy.namespace_violation")
+        );
+    }
+    write(
+        root.join("external.toml"),
+        "format_version = 2\nname = 'external'\nnamespace = 'External'\n",
+    );
+    let manifest = fs::read_to_string(&bundle).unwrap();
+    write(
+        &bundle,
+        &format!("{manifest}\n[[modules]]\nmanifest = 'external.toml'\n"),
+    );
+    let dns = fs::read_to_string(&module).unwrap();
+    write(&module, &format!("{dns}\nimports = ['External']\n"));
+    BundleBuilder::from_manifest(&bundle)
+        .unwrap()
+        .build(None)
+        .unwrap()
+        .validate(
+            SignaturePolicy::AllowUnsigned,
+            &TrustStore::new(),
+            ArchiveLimits::default(),
+        )
+        .unwrap();
+}
+
+#[test]
+fn policy_store_annotations_must_agree_with_the_manifest() {
+    let temporary = tempfile::tempdir().unwrap();
+    for (role, store, valid) in [
+        ("ordinary", "*", false),
+        ("ordinary", "other", false),
+        ("ordinary", "dns", true),
+        ("global", "dns", false),
+        ("global", "*", true),
+    ] {
+        let policy = format!(
+            r#"@id("dns.read") @treetop_store("{store}")
+            permit(principal, action == ExampleCo::DNS::Action::"read", resource);"#
+        );
+        let manifest = write_single_module(temporary.path(), role, &policy);
+        let result = BundleBuilder::from_manifest(&manifest).unwrap().check();
+        if valid {
+            result.unwrap();
+        } else {
+            let error = result.unwrap_err();
+            assert!(
+                error
+                    .diagnostics()
+                    .iter()
+                    .any(|d| d.code == "policy.store_conflict")
+            );
+        }
     }
 }

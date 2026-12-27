@@ -397,7 +397,7 @@ impl BundleArchive {
     }
 
     pub(crate) fn build(parts: BundleParts, key: Option<&SigningKey>) -> Result<Self> {
-        let policies = parts.policies.as_bytes().to_vec();
+        let policies = parts.policies.into_bytes();
         let schema = parts
             .schema_json
             .as_ref()
@@ -735,11 +735,10 @@ fn validate_manifest(manifest: &ArchiveManifest) -> Result<()> {
             ));
         }
     }
-    namespaces.sort_unstable();
-    if namespaces.windows(2).any(|pair| {
-        crate::manifest::namespace_owns(pair[0], pair[1])
-            || crate::manifest::namespace_owns(pair[1], pair[0])
-    }) {
+    if crate::manifest::namespace_overlaps(&mut namespaces)
+        .next()
+        .is_some()
+    {
         return Err(BundleError::Archive(
             "manifest contains overlapping module namespaces".to_string(),
         ));
@@ -866,4 +865,84 @@ fn limit_plus_one(limit: usize, kind: &'static str) -> Result<u64> {
         .ok()
         .and_then(|limit| limit.checked_add(1))
         .ok_or_else(|| BundleError::Archive(format!("{kind} size limit is too large to enforce")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ModuleRole;
+
+    fn module(name: &str, namespace: &str) -> ModuleRecord {
+        ModuleRecord {
+            name: name.into(),
+            namespace: namespace.into(),
+            imports: vec![],
+            role: ModuleRole::Ordinary,
+            policy_ids: vec![],
+        }
+    }
+
+    fn validate_parts(modules: Vec<ModuleRecord>, policies: &str) -> Result<ValidatedBundle> {
+        let parts = BundleParts {
+            name: "archive-validation".into(),
+            policy_ids: modules
+                .iter()
+                .flat_map(|m| m.policy_ids.iter().cloned())
+                .collect(),
+            modules,
+            policies: policies.into(),
+            schema_json: None,
+            labels: LabelSet::default(),
+            diagnostics: vec![],
+        };
+        BundleArchive::build(parts, None)?.validate(
+            SignaturePolicy::AllowUnsigned,
+            &TrustStore::new(),
+            ArchiveLimits::default(),
+        )
+    }
+
+    #[test]
+    fn overlapping_archive_roots_are_detected_across_digit_siblings() {
+        let modules = vec![
+            module("child", "DNS::Zone"),
+            module("parent", "DNS"),
+            module("sibling", "DNS0"),
+        ];
+        assert!(
+            matches!(validate_parts(modules, ""), Err(BundleError::Archive(message))
+            if message.contains("overlapping module namespaces"))
+        );
+    }
+
+    #[test]
+    fn archive_policy_cannot_claim_global_placement() {
+        let mut dns = module("dns", "DNS");
+        dns.policy_ids.push("dns.read".into());
+        let policy = r#"@id("dns.read") @treetop_store("*")
+            permit(principal, action == DNS::Action::"read", resource);"#;
+        let error = validate_parts(vec![dns], policy).err().unwrap();
+        assert!(
+            error
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == "policy.store_conflict")
+        );
+    }
+
+    #[test]
+    fn archive_rejects_undeclared_import_in_variadic_condition() {
+        let mut dns = module("dns", "DNS");
+        dns.policy_ids.push("dns.read".into());
+        let policy = r#"@id("dns.read")
+            permit(principal, action == DNS::Action::"read", resource)
+            unless { ip("192.0.2.1").isInRange(ip("198.51.100.0/24"), External::Range::"corp".prefix) };"#;
+        let error = validate_parts(vec![dns], policy).err().unwrap();
+        assert!(
+            error
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == "policy.namespace_violation")
+        );
+    }
 }

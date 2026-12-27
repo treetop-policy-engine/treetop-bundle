@@ -396,17 +396,11 @@ fn validate_module_set(modules: &[ModuleSelection], diagnostics: &mut Vec<Diagno
         .iter()
         .map(|module| module.manifest.namespace.as_str())
         .collect::<Vec<_>>();
-    ordered_namespaces.sort_unstable();
-    for pair in ordered_namespaces.windows(2) {
-        if namespaces_overlap(pair[0], pair[1]) {
-            diagnostics.push(Diagnostic::error(
-                "manifest.overlapping_namespaces",
-                format!(
-                    "module namespace roots {:?} and {:?} overlap",
-                    pair[0], pair[1]
-                ),
-            ));
-        }
+    for (parent, child) in namespace_overlaps(&mut ordered_namespaces) {
+        diagnostics.push(Diagnostic::error(
+            "manifest.overlapping_namespaces",
+            format!("module namespace roots {parent:?} and {child:?} overlap"),
+        ));
     }
 
     let namespaces = modules
@@ -435,8 +429,16 @@ pub(crate) fn namespace_owns(root: &str, name: &str) -> bool {
             .is_some_and(|suffix| suffix.starts_with("::"))
 }
 
-fn namespaces_overlap(left: &str, right: &str) -> bool {
-    namespace_owns(left, right) || namespace_owns(right, left)
+pub(crate) fn namespace_overlaps<'a>(
+    roots: &mut [&'a str],
+) -> impl Iterator<Item = (&'a str, &'a str)> {
+    // Place each parent immediately before its first descendant. Sorting raw
+    // strings instead would put DNS0 between DNS and DNS::Zone.
+    roots.sort_unstable_by(|a, b| a.split("::").cmp(b.split("::")));
+    roots
+        .windows(2)
+        .filter(|pair| namespace_owns(pair[0], pair[1]))
+        .map(|pair| (pair[0], pair[1]))
 }
 
 #[cfg(test)]
@@ -445,7 +447,10 @@ mod tests {
 
     #[test]
     fn namespace_prefixes_are_segment_aware() {
-        assert!(namespaces_overlap("A::B", "A::B::C"));
-        assert!(!namespaces_overlap("A::B", "A::Bee"));
+        let mut roots = ["A::Bee", "A::B::C", "A::B0", "A::B", "A::B"];
+        assert_eq!(
+            namespace_overlaps(&mut roots).collect::<Vec<_>>(),
+            [("A::B", "A::B"), ("A::B", "A::B::C")]
+        );
     }
 }

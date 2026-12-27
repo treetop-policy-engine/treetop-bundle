@@ -1,5 +1,23 @@
 # Bundle migration guide
 
+## Unreleased namespace and placement validation
+
+Source checks and archive verification now enforce the same restrictions.
+
+- Make module roots disjoint. For example, `DNS` and `DNS0` can coexist,
+  but `DNS::Zone` belongs under `DNS`. Consolidate that namespace into
+  the owning module or move it to a separate root and update policies,
+  schema, labels and imports.
+- Check every operand of multi-range `isInRange` conditions, including the
+  receiver. Add the referenced module and its exact root to `imports` where
+  appropriate. For partitioned engines, keep ordinary modules independent.
+  Core 0.5.0 cannot detect all cross-store references in these conditions.
+- Remove conflicting `@treetop_store` annotations. The organization bundle
+  manifest assigns the role. Ordinary policies can only name their own
+  module, and global policies can only name `*`.
+
+Rebuild affected archives from source and re-sign any signed bundles.
+
 ## Unreleased policy ID validation
 
 Assign a unique nonblank `@id` to each policy. A whitespace-only value now

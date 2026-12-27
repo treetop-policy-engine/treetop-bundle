@@ -40,6 +40,12 @@ manifest = "../platform-policy/treetop-module.toml"
 role = "global"
 ```
 
+Namespace roots must be disjoint at Cedar segment boundaries. An ordinary
+module must declare external references in `imports`, including those inside
+multi-range IP conditions. Omit `@treetop_store` annotations in bundles.
+If present, they must match the ordinary module name or the global role
+(`*`) assigned by the organization manifest.
+
 All module inputs are explicit relative paths. Absolute paths, globs, `..`, and
 symlink escapes are rejected. Bundle output is a canonical gzip-compressed tar
 containing `manifest.json`, an optional `signature.json`, `policies.cedar`, an
@@ -50,8 +56,9 @@ policy engine with `ValidatedBundle::prepare_engine()` or an opt-in
 namespace-partitioned engine with
 `ValidatedBundle::prepare_engine_with_policy_stores()`. In the partitioned
 form, each ordinary module is a store and global-module policies are installed
-in every store. Ordinary modules must be independent: a policy that references
-another ordinary module's namespace makes scoped preparation fail closed.
+in every store. Ordinary modules must be independent. Keep references to
+other ordinary modules out of scoped policies, including inside multi-range
+IP conditions where Core 0.5.0 does not check all operands.
 
 Preparation returns `PreparedEngine::SchemaFree` or
 `PreparedEngine::SchemaEnforcing`. Use the common `evaluate` methods, or match

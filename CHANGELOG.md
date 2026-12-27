@@ -4,9 +4,22 @@
 
 ### Breaking changes
 
+- Reject overlapping module namespaces even when another root sorts between
+  them. Choose disjoint roots and update affected Cedar names and imports.
+- Check the receiver and every operand of multi-range `isInRange` expressions
+  for undeclared namespace references. Declare permitted imports or remove
+  those references.
+- Reject `@treetop_store` annotations that conflict with the module role or
+  name. Remove conflicting annotations and manage placement in the bundle
+  manifest. Rebuild and re-sign affected archives after these changes.
 - Reject whitespace-only policy IDs during source and archive validation.
   Give each affected policy a unique nonblank `@id`, rebuild the archive
   and re-sign signed bundles. Existing nonblank IDs keep their exact spelling.
+
+### Changed
+
+- Reuse the policy text buffer during archive creation to avoid a full copy.
+- Pin rust-pr-bench 1.5.1 for scoped report permissions and safer checkouts.
 
 ## [0.6.0] - 2026-12-16
 
