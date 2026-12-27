@@ -355,13 +355,14 @@ pub(crate) fn validate_archive_parts(
         })
         .collect::<BTreeMap<_, _>>();
     for policy in policy_set.policies() {
-        let Some(id) = policy.annotation("id").filter(|id| !id.trim().is_empty()) else {
+        let Some(annotations) = PolicyAnnotations::read(policy) else {
             diagnostics.push(Diagnostic::error(
                 "policy.missing_id",
                 "every bundled policy requires a nonblank @id annotation",
             ));
             continue;
         };
+        let id = annotations.id;
         if !actual_ids.insert(id.to_string()) {
             diagnostics.push(Diagnostic::error(
                 "policy.duplicate_id",
@@ -384,7 +385,7 @@ pub(crate) fn validate_archive_parts(
                 ),
             ));
         }
-        validate_policy_ownership(policy, id, module, &mut diagnostics);
+        validate_policy_ownership(policy, annotations, module, &mut diagnostics);
     }
 
     let declared = declared_policy_ids.iter().cloned().collect::<BTreeSet<_>>();
@@ -466,7 +467,7 @@ fn validate_module_policies(
         );
     }
     for policy in policy_set.policies() {
-        let Some(id) = policy.annotation("id").filter(|id| !id.trim().is_empty()) else {
+        let Some(annotations) = PolicyAnnotations::read(policy) else {
             diagnostics.push(
                 Diagnostic::error(
                     "policy.missing_id",
@@ -477,6 +478,7 @@ fn validate_module_policies(
             );
             continue;
         };
+        let id = annotations.id;
         if !all_policy_ids.insert(id.to_string()) {
             diagnostics.push(
                 Diagnostic::error(
@@ -502,7 +504,7 @@ fn validate_module_policies(
             );
         }
         let start = diagnostics.len();
-        validate_policy_ownership(policy, id, module, diagnostics);
+        validate_policy_ownership(policy, annotations, module, diagnostics);
         for diagnostic in &mut diagnostics[start..] {
             diagnostic.module = Some(module.name.clone());
             diagnostic.path = Some(relative_path.to_string());
@@ -510,12 +512,38 @@ fn validate_module_policies(
     }
 }
 
+struct PolicyAnnotations<'a> {
+    id: &'a str,
+    store: Option<&'a str>,
+}
+
+impl<'a> PolicyAnnotations<'a> {
+    // Policy::annotation parses its key as a Cedar identifier on each call.
+    // Read both fields from the already parsed annotations in one pass.
+    fn read(policy: &'a Policy) -> Option<Self> {
+        let mut id = None;
+        let mut store = None;
+        for (key, value) in policy.annotations() {
+            match key {
+                "id" => id = Some(value),
+                POLICY_STORE_ANNOTATION => store = Some(value),
+                _ => {}
+            }
+        }
+        Some(Self {
+            id: id.filter(|id| !id.trim().is_empty())?,
+            store,
+        })
+    }
+}
+
 fn validate_policy_ownership(
     policy: &Policy,
-    policy_id: &str,
+    annotations: PolicyAnnotations<'_>,
     module: &ModuleRecord,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let policy_id = annotations.id;
     let pst = match policy.to_pst() {
         Ok(pst) => pst,
         Err(error) => {
@@ -526,7 +554,7 @@ fn validate_policy_ownership(
             return;
         }
     };
-    if let Some(store) = policy.annotation(POLICY_STORE_ANNOTATION) {
+    if let Some(store) = annotations.store {
         let consistent = match module.role {
             ModuleRole::Ordinary => store != "*" && store == module.name,
             ModuleRole::Global => store == "*",
