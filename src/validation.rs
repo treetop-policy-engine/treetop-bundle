@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use treetop_core::POLICY_STORE_ANNOTATION;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -525,6 +526,20 @@ fn validate_policy_ownership(
             return;
         }
     };
+    if let Some(store) = policy.annotation(POLICY_STORE_ANNOTATION) {
+        let consistent = match module.role {
+            ModuleRole::Ordinary => store != "*" && store == module.name,
+            ModuleRole::Global => store == "*",
+        };
+        if !consistent {
+            diagnostics.push(Diagnostic::error(
+                "policy.store_conflict",
+                format!(
+                    "policy {policy_id:?} conflicts with its module placement. Remove @{POLICY_STORE_ANNOTATION} and assign roles in the bundle manifest"
+                ),
+            ));
+        }
+    }
     let body = pst.body();
     if module.role == ModuleRole::Global {
         return;
@@ -633,6 +648,12 @@ fn collect_expr_references(expression: &Expr, references: &mut Vec<String>) {
         Expr::BinaryOp { left, right, .. } => {
             collect_expr_references(left, references);
             collect_expr_references(right, references);
+        }
+        Expr::VariadicOp { left, rights, .. } => {
+            collect_expr_references(left, references);
+            for right in rights {
+                collect_expr_references(right, references);
+            }
         }
         Expr::Is {
             expr,
